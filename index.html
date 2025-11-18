@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Typing Test</title>
+
+  <link rel="stylesheet" href="style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet" />
+
+  <!-- Firebase v8 SDK (compatible with your app.js) -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+</head>
+
+<body>
+  <h1>Typing Test</h1>
+
+  <div class="top-controls" aria-hidden="false">
+    <button id="loginBtn" class="icon-btn" title="Sign in / Sign up" aria-label="Login">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M12 12c2.761 0 5-2.239 5-5s-2.239-5-5-5-5 2.239-5 5 2.239 5 5 5z" stroke="#e6961f" stroke-width="1.2"/>
+        <path d="M3 21c0-3.866 3.582-7 9-7s9 3.134 9 7" stroke="#e6961f" stroke-width="1.2"/>
+      </svg>
+    </button>
+
+    <div id="currentUserBadge" class="user-badge" title="Signed-in user"></div>
+    <button id="leaderboardBtn" class="icon-btn small" title="Leaderboard">Leaderboard</button>
+
+    <div id="userDropdown" class="user-dropdown hidden" aria-hidden="true">
+      <div class="ud-row">Name: <strong id="udName">Name</strong></div>
+      <div class="ud-row">User: <span id="udUsername">Username</span></div>
+      <div class="ud-row">E-mail: <span id="udEmail">email@example.com</span></div>
+      <div class="ud-row">
+        <button id="logoutBtn" class="small">Logout</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="settings">
+      <label for="timeSelect">Time:</label>
+      <select id="timeSelect">
+        <option value="30">30s</option>
+        <option value="60" selected>60s</option>
+        <option value="120">120s</option>
+        <option value="180">180s</option>
+      </select>
+    </div>
+
+    <div id="text" tabindex="0"></div>
+  </div>
+
+  <div class="stats">
+    <p>Time Left: <span id="time">60</span>s</p>
+    <p>WPM: <span id="wpm">0</span></p>
+    <p>Accuracy: <span id="accuracy">100</span>%</p>
+    <button id="restartBtn">Restart</button>
+  </div>
+
+  <!-- Result Popup -->
+  <div id="resultPopup" class="popup" aria-hidden="true">
+    <div class="popup-content">
+      <h2>Test Finished</h2>
+      <p>Time: <span id="resultTime">0</span>s</p>
+      <p>WPM: <span id="resultWpm">0</span></p>
+      <p>Accuracy: <span id="resultAccuracy">0</span>%</p>
+      <p>Errors: <span id="resultErrors">0</span></p>
+
+      <!-- Certificate button (only shows on best score) -->
+      <div style="margin-top:10px;">
+        <button id="generateCertificate" class="small" style="display:none;">Generate Certificate</button>
+      </div>
+      <button id="closePopup" type="button">Close</button>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="popup" aria-hidden="true">
+    <div class="popup-content auth">
+      <div class="auth-header">
+        <h3 id="authTitle">Sign In</h3>
+        <button id="closeAuth" class="small">X</button>
+      </div>
+
+      <!-- Google sign-in -->
+      <!-- <div style="text-align:center; margin-bottom:8px;">
+        <button id="googleSignIn" class="small">Sign in with Google</button>
+      </div> -->
+
+      <div id="authForms">
+        <!-- Signin -->
+        <form id="signinForm" class="auth-form" autocomplete="off">
+          <input type="text" id="signinIdentifier" placeholder="Email or Username" autocomplete="off" />
+          <input type="password" id="signinPassword" placeholder="Password" autocomplete="off" />
+          <button type="submit">Sign In</button>
+          <p class="switch">Don't have an account? <a href="#" id="showSignup">Sign up</a></p>
+        </form>
+
+        <!-- Signup -->
+        <form id="signupForm" class="auth-form hidden" autocomplete="off">
+          <input type="text" id="signupName" placeholder="Full Name" autocomplete="off" />
+          <input type="text" id="signupUsername" placeholder="Username (unique)" autocomplete="off" />
+          <input type="email" id="signupEmail" placeholder="Email" autocomplete="off" />
+          <input type="password" id="signupPassword" placeholder="Password" autocomplete="off" />
+          <input type="password" id="signupConfirm" placeholder="Confirm Password" autocomplete="off" />
+          <button type="submit">Create Account</button>
+          <p class="switch">Already have account? <a href="#" id="showSignin">Sign in</a></p>
+        </form>
+      </div>
+
+      <div id="authStatus" class="status">Please sign in to start typing.</div>
+    </div>
+  </div>
+
+  <!-- Leaderboard Modal -->
+  <div id="leaderboardModal" class="popup" aria-hidden="true">
+    <div class="popup-content leaderboard">
+      <div class="auth-header">
+        <h3>Leaderboard</h3>
+        <button id="closeLeaderboard" class="small">X</button>
+      </div>
+
+      <div id="leaderboardList"></div>
+
+      <div style="margin-top:12px; text-align:center;">
+        <button id="clearScores" class="small">Clear Scores</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Certificate Canvas -->
+  <canvas id="certCanvas" width="1200" height="800" style="display:none;"></canvas>
+
+  <!-- Firebase Config (PASTE YOUR REAL CONFIG HERE) -->
+ <script>
+  var firebaseConfig = {
+    apiKey: "AIzaSyAG7Fq9Dgjc2KcKdLeHEFCmzgV6J1UdNg8",
+    authDomain: "speedtyping-test.firebaseapp.com",
+    projectId: "speedtyping-test",
+    storageBucket: "speedtyping-test.firebasestorage.app",
+    messagingSenderId: "768666742250",
+    appId: "1:768666742250:web:17f58a64f5769d331a5693",
+    measurementId: "G-SG9Z4S5X4K"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+</script> 
+
+  <!-- Main App Logic -->
+  <script src="app.js"></script>
+
+</body>
+</html>
