@@ -650,6 +650,7 @@ if (closePopup) {
     e.preventDefault(); e.stopPropagation();
     resultPopup.setAttribute('aria-hidden', 'true');
     resultPopup.style.display = 'none';
+    resultPopup.style.marginTop = '5px';
     resultPopup.style.zIndex = '';
     try { focusTypingArea(); } catch (err) {}
   });
